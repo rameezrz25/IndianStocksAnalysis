@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{% block title %}SwingBot{% endblock %} — Indian Stocks Scanner</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3248;
+    --accent: #4f8ef7;
+    --accent2: #7c3aed;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #8892a4;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; }
+
+  /* ── nav ── */
+  header {
+    background: linear-gradient(135deg, var(--surface), var(--surface2));
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .brand h1 { font-size: 1.2rem; font-weight: 700; color: var(--accent); letter-spacing: -.5px; }
+  .brand p { font-size: .72rem; color: var(--muted); }
+  nav { display: flex; gap: 4px; align-items: center; }
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: .82rem;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: 6px;
+    transition: background .15s, color .15s;
+  }
+  nav a:hover { background: var(--surface2); color: var(--text); }
+  nav a.active { background: rgba(79,142,247,.15); color: var(--accent); }
+  .badge {
+    background: var(--accent2);
+    color: #fff;
+    font-size: .65rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 99px;
+    letter-spacing: .5px;
+    margin-left: 8px;
+  }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 28px 20px; }
+
+  /* ── shared components ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 22px;
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn:hover { opacity: .85; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 8px 18px;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: background .15s;
+  }
+  .btn-ghost:hover { background: rgba(79,142,247,.1); }
+  .tag {
+    font-size: .65rem; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 99px; padding: 2px 8px; color: var(--muted);
+  }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .6s linear infinite;
+    vertical-align: middle; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: .82em;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+  }
+  pre {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    overflow-x: auto;
+    font-size: .82rem;
+    line-height: 1.6;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text);
+  }
+  h2.section-title { font-size: 1rem; font-weight: 700; margin-bottom: 16px; color: var(--text); }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header>
+  <a class="brand" href="/">
+    <div>
+      <h1>📈 SwingBot</h1>
+    </div>
+  </a>
+  <nav>
+    <a href="/" class="{% if active == 'scanner' %}active{% endif %}">Scanner</a>
+    <a href="/chat" class="{% if active == 'chat' %}active{% endif %}">💬 Skill Chat</a>
+    <a href="/trades" class="{% if active == 'trades' %}active{% endif %}">📊 Portfolio</a>
+    <a href="/sharia" class="{% if active == 'sharia' %}active{% endif %}">☪ Sharia Compliant</a>
+    <a href="/skills" class="{% if active == 'skills' %}active{% endif %}">Skills <span class="badge">10</span></a>
+    <a href="/info" class="{% if active == 'info' %}active{% endif %}">How to Test</a>
+    <a href="/logout" style="margin-left:8px;color:var(--muted);font-size:.75rem;opacity:.7">Sign out</a>
+  </nav>
+</header>
+
+{% block body %}{% endblock %}
+</body>
+</html>

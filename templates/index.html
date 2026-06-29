@@ -1,0 +1,663 @@
+{% extends "base.html" %}
+{% block title %}Scanner{% endblock %}
+
+{% block head %}
+<style>
+  .controls {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    margin-bottom: 28px;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
+  input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: .875rem;
+    outline: none;
+    width: 180px;
+  }
+  input:focus { border-color: var(--accent); }
+  #status { font-size: .8rem; color: var(--muted); margin-bottom: 18px; min-height: 20px; }
+  #status.error { color: var(--red); }
+  #status.ok { color: var(--green); }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+  .summary-card .label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+  .summary-card .value { font-size: 1.5rem; font-weight: 700; }
+  .value.green { color: var(--green); }
+  .value.yellow { color: var(--yellow); }
+  .value.accent { color: var(--accent); }
+
+  /* halal toggle bar */
+  .results-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .toggle-group { display: flex; gap: 4px; }
+  .tgl {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: .78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .tgl:hover { border-color: var(--accent); color: var(--text); }
+  .tgl.active { background: rgba(79,142,247,.15); border-color: var(--accent); color: var(--accent); }
+  .tgl.halal.active { background: rgba(34,197,94,.12); border-color: var(--green); color: var(--green); }
+  .halal-loading { font-size: .75rem; color: var(--muted); }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; margin-bottom: 28px; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  thead th { text-align: left; padding: 12px 16px; font-size: .7rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--border); cursor: pointer; transition: background .1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr.selected { background: rgba(79,142,247,.08); border-left: 3px solid var(--accent); }
+  td { padding: 11px 16px; vertical-align: middle; white-space: nowrap; }
+  td.symbol { font-weight: 700; font-size: .95rem; }
+  .conf-pip { display: inline-flex; gap: 3px; }
+  .pip { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+  .pip.on { background: var(--green); }
+  .rsi-bar { height: 4px; border-radius: 2px; background: var(--border); width: 60px; display: inline-block; vertical-align: middle; overflow: hidden; }
+  .rsi-bar span { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+
+  /* halal badge in table */
+  .halal-badge {
+    font-size: .62rem; font-weight: 700; padding: 2px 7px;
+    border-radius: 99px; letter-spacing: .3px;
+    border: 1px solid; margin-left: 5px; vertical-align: middle;
+  }
+  .halal-badge.COMPLIANT   { background: rgba(34,197,94,.1); color: var(--green); border-color: rgba(34,197,94,.3); }
+  .halal-badge.QUESTIONABLE { background: rgba(245,158,11,.1); color: var(--yellow); border-color: rgba(245,158,11,.3); }
+  .halal-badge.NON_COMPLIANT { background: rgba(239,68,68,.1); color: var(--red); border-color: rgba(239,68,68,.3); }
+
+  #detail { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 28px; }
+  #detail h2 { font-size: 1.1rem; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .detail-card { background: var(--surface2); border-radius: 8px; padding: 12px 14px; }
+  .detail-card .lbl { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .detail-card .val { font-size: 1.1rem; font-weight: 700; margin-top: 4px; }
+  .strategies-list { display: flex; flex-direction: column; gap: 8px; }
+  .strategy-item { background: var(--surface2); border-radius: 8px; padding: 10px 14px; }
+  .strategy-name { font-size: .8rem; font-weight: 600; color: var(--accent); }
+  .strategy-reason { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+
+  .rules { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; font-size: .82rem; line-height: 1.8; color: var(--muted); }
+  .rules h3 { color: var(--text); font-size: .9rem; margin-bottom: 12px; }
+  .rules strong { color: var(--text); }
+
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: .875rem; }
+
+  /* paper trade button */
+  .pt-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 5px; padding: 3px 9px; font-size: .68rem; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: all .15s;
+  }
+  .pt-btn:hover { border-color: var(--green); color: var(--green); }
+  .pt-btn.added { border-color: var(--green); color: var(--green); background: rgba(34,197,94,.1); cursor: default; }
+  .pt-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* paper trade modal */
+  .pt-modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.6); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .pt-modal-overlay.open { display: flex; }
+  .pt-modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px; width: 340px; max-width: 95vw;
+  }
+  .pt-modal h3 { font-size: .95rem; font-weight: 700; margin-bottom: 14px; }
+  .pt-info-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pt-info-chip {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font-size: .75rem;
+  }
+  .pt-info-chip .lbl { color: var(--muted); font-size: .65rem; text-transform: uppercase; letter-spacing: .4px; }
+  .pt-info-chip .val { font-weight: 700; margin-top: 2px; }
+  .pt-modal label { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; display: block; margin-bottom: 5px; }
+  .pt-modal input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 6px; padding: 8px 12px;
+    font-size: .875rem; outline: none; margin-bottom: 14px;
+  }
+  .pt-modal input:focus { border-color: var(--accent); }
+  .pt-modal-hint { font-size: .72rem; color: var(--muted); margin-top: -10px; margin-bottom: 14px; }
+  .pt-modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* preset pill bar */
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .preset-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; margin-right: 4px; }
+  .preset-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 99px;
+    padding: 4px 13px;
+    font-size: .75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .preset-pill:hover { border-color: var(--accent); color: var(--text); }
+  .preset-pill.active { background: rgba(79,142,247,.15); border-color: var(--accent); color: var(--accent); }
+  .preset-pill.all { border-style: dashed; }
+
+  /* pdf btn */
+  .btn-pdf {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 7px 16px;
+    font-size: .78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .btn-pdf:hover { border-color: var(--red); color: var(--red); }
+  .btn-pdf:disabled { opacity: .35; cursor: not-allowed; }
+</style>
+{% endblock %}
+
+{% block body %}
+<main>
+  <!-- Controls -->
+  <div class="controls">
+    <div class="field">
+      <label>Capital (₹)</label>
+      <input id="capital" type="number" placeholder="e.g. 100000" min="0"/>
+    </div>
+    <div class="field">
+      <label>Min Confluence</label>
+      <input id="min_conf" type="number" value="{{ min_confluence }}" min="1" max="10"/>
+    </div>
+    <div class="field">
+      <label>Symbols (comma-sep, blank = all)</label>
+      <input id="symbols" type="text" placeholder="e.g. RELIANCE,TCS" style="width:260px"/>
+    </div>
+    <button class="btn" id="scanBtn" onclick="runScan()">🔍 Run Scan</button>
+  </div>
+
+  <!-- Preset quick-select -->
+  <div class="preset-bar" id="presetBar">
+    <span class="preset-label">Quick:</span>
+    <button class="preset-pill all active" data-key="all" onclick="selectPreset('all',this)">All NSE</button>
+    {% for p in presets %}
+    <button class="preset-pill" data-key="{{ p.key }}" onclick="selectPreset('{{ p.key }}',this)">{{ p.label }} ({{ p.count }})</button>
+    {% endfor %}
+  </div>
+
+  <div id="universeInfo" style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Loading universe…</div>
+  <div id="status">Press "Run Scan" to fetch signals.</div>
+
+  <!-- Summary cards -->
+  <div class="summary" id="summary" style="display:none">
+    <div class="summary-card"><div class="label">Signals Found</div><div class="value green" id="c-signals">0</div></div>
+    <div class="summary-card"><div class="label">Universe</div><div class="value accent" id="c-universe">0</div></div>
+    <div class="summary-card"><div class="label">Avg RSI</div><div class="value yellow" id="c-rsi">-</div></div>
+    <div class="summary-card"><div class="label">Avg ADX</div><div class="value accent" id="c-adx">-</div></div>
+    <div class="summary-card"><div class="label">Avg Risk</div><div class="value yellow" id="c-risk">-</div></div>
+    {% if zoya_enabled %}
+    <div class="summary-card"><div class="label">☪ Sharia Compliant</div><div class="value green" id="c-halal">—</div></div>
+    {% endif %}
+  </div>
+
+  <!-- Results toggle + table -->
+  <div id="resultsSection" style="display:none">
+    <div class="results-bar">
+      <div class="toggle-group" id="toggleGroup">
+        <button class="tgl active" id="tglAll"   onclick="setView('all')">All Signals</button>
+        {% if zoya_enabled %}
+        <button class="tgl halal"  id="tglHalal" onclick="setView('halal')">☪ Sharia Compliant</button>
+        {% endif %}
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="halal-loading" id="halalStatus"></span>
+        <button class="btn-pdf" id="pdfBtn" onclick="downloadPdf()" disabled>⬇ PDF</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th><th>Confluence</th><th>Entry ₹</th><th>Stop ₹</th>
+            <th>Target 1 ₹</th><th>Target 2 ₹</th><th>Risk %</th><th>RSI</th><th>ADX</th>
+            {% if zoya_enabled %}<th>Sharia</th>{% endif %}
+            <th id="qtyHead" style="display:none">Qty</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Detail panel -->
+  <div id="detail">
+    <h2 id="detailTitle"></h2>
+    <div class="detail-grid" id="detailGrid"></div>
+    <div class="strategies-list" id="detailStrategies"></div>
+  </div>
+
+  <!-- Exit rules -->
+  <div class="rules">
+    <h3>Exit / Trade-Management Rules</h3>
+    <strong>ENTRY</strong> — Buy near the listed entry (today's close). Wait for next day to trade above entry for confirmation.<br>
+    <strong>STOP</strong> — Hard stop-loss. Exit if price closes below. (= lower of 1.5× ATR and recent swing low.)<br>
+    <strong>TARGET 1</strong> — Book ~half position at Target1 (1.5× risk), then move stop up to entry (risk-free ride).<br>
+    <strong>TARGET 2</strong> — Trail the rest; exit at Target2 (3× risk) OR when price closes below 20 EMA / Supertrend flips.<br>
+    <strong>TIME</strong> — Close the trade if neither stop nor target hits within <strong>{{ max_hold_days }}</strong> trading days.<br>
+    <strong>SIZE</strong> — Risk only <strong>{{ risk_pct }}%</strong> of capital per trade. Never hold more than 4–5 swing positions.
+  </div>
+</main>
+
+<!-- Paper Trade modal -->
+<div class="pt-modal-overlay" id="ptModal">
+  <div class="pt-modal">
+    <h3>📓 Add Paper Trade — <span id="ptSymbol"></span></h3>
+    <div class="pt-info-row">
+      <div class="pt-info-chip"><div class="lbl">Entry</div><div class="val" id="ptEntry"></div></div>
+      <div class="pt-info-chip"><div class="lbl">Stop</div><div class="val" style="color:var(--red)" id="ptStop"></div></div>
+      <div class="pt-info-chip"><div class="lbl">Risk</div><div class="val" id="ptRisk"></div></div>
+    </div>
+    <label>Quantity (shares)</label>
+    <input type="number" id="ptQty" min="1" placeholder="e.g. 25 (leave blank to skip)"/>
+    <div class="pt-modal-hint">Override the number of shares for this trade.</div>
+    <label>Capital (₹) — for P&L tracking</label>
+    <input type="number" id="ptCapital" min="0" placeholder="e.g. 100000"/>
+    <div class="pt-modal-actions">
+      <button class="btn-ghost" onclick="closePtModal()">Cancel</button>
+      <button class="btn" onclick="confirmPaperTrade()">Add Trade</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ZOYA_ENABLED = {{ 'true' if zoya_enabled else 'false' }};
+const ZOYA_SANDBOX = {{ 'true' if zoya_sandbox else 'false' }};
+
+let plans = [];
+let halalMap = {};
+let halalLoaded = false;
+let currentView = 'all';
+let selectedIdx = null;
+let universeCount = 0;
+
+let activePreset = 'all';
+let universeLabel = 'All NSE';
+
+async function loadUniverseInfo() {
+  try {
+    const res = await fetch('/api/universe');
+    const data = await res.json();
+    universeCount = data.count;
+    updateUniverseInfo();
+  } catch(e) {
+    document.getElementById('universeInfo').textContent = '';
+  }
+}
+
+function updateUniverseInfo() {
+  const symbolsRaw = document.getElementById('symbols').value.trim();
+  if (symbolsRaw) {
+    const n = symbolsRaw.split(',').filter(s => s.trim()).length;
+    document.getElementById('universeInfo').textContent = `Universe: ${n} custom symbol(s)`;
+  } else if (activePreset === 'all') {
+    document.getElementById('universeInfo').textContent =
+      `Universe: ${universeCount.toLocaleString()} NSE stocks  ·  Scan may take several minutes`;
+  }
+}
+
+async function selectPreset(key, btn) {
+  activePreset = key;
+  document.querySelectorAll('.preset-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  if (key === 'all') {
+    document.getElementById('symbols').value = '';
+    universeLabel = 'All NSE';
+    updateUniverseInfo();
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/preset/${key}`);
+    const data = await res.json();
+    document.getElementById('symbols').value = data.symbols.join(',');
+    universeLabel = data.label;
+    document.getElementById('universeInfo').textContent =
+      `Universe: ${data.label} — ${data.count} stocks`;
+  } catch(e) {}
+}
+
+async function downloadPdf() {
+  const btn = document.getElementById('pdfBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Generating…';
+  try {
+    const capital = document.getElementById('capital').value || null;
+    const min_confluence = parseInt(document.getElementById('min_conf').value) || 2;
+    const res = await fetch('/api/export-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        plans,
+        capital,
+        halal_map: halalMap,
+        universe_label: universeLabel,
+        min_confluence,
+      }),
+    });
+    if (!res.ok) throw new Error('PDF generation failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `swingbot_${new Date().toISOString().slice(0,10)}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    alert('PDF export failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ PDF';
+  }
+}
+
+loadUniverseInfo();
+
+// ── Scan ──────────────────────────────────────────────────────────────────
+async function runScan() {
+  const btn = document.getElementById('scanBtn');
+  const status = document.getElementById('status');
+  btn.disabled = true;
+  status.className = '';
+  status.innerHTML = '<span class="spinner"></span> Scanning universe…';
+  document.getElementById('summary').style.display = 'none';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('detail').style.display = 'none';
+  selectedIdx = null;
+
+  const capital = document.getElementById('capital').value;
+  const min_confluence = document.getElementById('min_conf').value;
+  const symbolsRaw = document.getElementById('symbols').value.trim();
+  const symbols = symbolsRaw ? symbolsRaw.split(',').map(s => s.trim().toUpperCase()).filter(Boolean) : null;
+
+  try {
+    const res = await fetch('/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ capital: capital || null, min_confluence, symbols })
+    });
+    if (!res.ok) throw new Error(`Server error ${res.status}`);
+    plans = await res.json();
+
+    const uSize = symbols ? symbols.length : universeCount;
+    renderSummary(plans, capital, uSize);
+    renderTable();
+    document.getElementById('summary').style.display = 'grid';
+    document.getElementById('resultsSection').style.display = 'block';
+    document.getElementById('pdfBtn').disabled = false;
+    status.className = 'ok';
+    status.textContent = `✓ Scan complete — ${plans.length} signal(s) from ${uSize} stocks.`;
+
+    if (ZOYA_ENABLED) loadHalalData();
+  } catch (e) {
+    status.className = 'error';
+    status.textContent = '✗ Scan failed: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── Halal data ─────────────────────────────────────────────────────────────
+async function loadHalalData() {
+  const hs = document.getElementById('halalStatus');
+  hs.innerHTML = '<span class="spinner"></span> Loading Sharia compliance data…';
+  try {
+    const res = await fetch('/api/sharia-universe');
+    if (!res.ok) throw new Error(`${res.status}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    halalMap = data;
+    halalLoaded = true;
+
+    const halalSignals = plans.filter(p => halalMap[p.symbol]?.status === 'COMPLIANT').length;
+    const hc = document.getElementById('c-halal');
+    if (hc) hc.textContent = halalSignals;
+
+    if (ZOYA_SANDBOX) {
+      hs.innerHTML = '⚠ <strong style="color:var(--red)">Sandbox — data is randomised, not real.</strong> '
+        + '<a href="/sharia" style="color:var(--accent);font-size:.75rem">Upgrade to live key →</a>';
+    } else {
+      hs.textContent = '☪ Sharia compliance data loaded';
+    }
+    renderTable();
+  } catch (e) {
+    hs.textContent = `Sharia compliance data unavailable: ${e.message}`;
+  }
+}
+
+// ── View toggle ─────────────────────────────────────────────────────────────
+function setView(view) {
+  currentView = view;
+  document.getElementById('tglAll').classList.toggle('active', view === 'all');
+  const th = document.getElementById('tglHalal');
+  if (th) th.classList.toggle('active', view === 'halal');
+  selectedIdx = null;
+  document.getElementById('detail').style.display = 'none';
+  renderTable();
+}
+
+// ── Render ──────────────────────────────────────────────────────────────────
+function renderSummary(plans, capital, uSize) {
+  document.getElementById('c-signals').textContent = plans.length;
+  document.getElementById('c-universe').textContent = uSize;
+  if (!plans.length) return;
+  document.getElementById('c-rsi').textContent = avg(plans, 'rsi').toFixed(1);
+  document.getElementById('c-adx').textContent = avg(plans, 'adx').toFixed(1);
+  document.getElementById('c-risk').textContent = avg(plans, 'risk_pct').toFixed(2) + '%';
+  const hasQty = capital && plans.some(p => p.qty != null);
+  document.getElementById('qtyHead').style.display = hasQty ? '' : 'none';
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  const visible = currentView === 'halal'
+    ? plans.filter(p => halalMap[p.symbol]?.status === 'COMPLIANT')
+    : plans;
+
+  if (!visible.length) {
+    const msg = currentView === 'halal' && plans.length
+      ? 'No Sharia compliant signals found in today\'s results. Try lowering Min Confluence or check back tomorrow.'
+      : 'No setups today. Try lowering Min Confluence.';
+    tbody.innerHTML = `<tr><td colspan="12"><div class="empty">${msg}</div></td></tr>`;
+    return;
+  }
+
+  const capital = document.getElementById('capital').value;
+  const hasQty = capital && visible.some(p => p.qty != null);
+
+  visible.forEach((p, i) => {
+    const pips = Array.from({length:10},(_,k)=>`<span class="pip ${k<p.confluence?'on':''}"></span>`).join('');
+    const rsiColor = p.rsi > 70 ? '#ef4444' : p.rsi > 55 ? '#4f8ef7' : '#22c55e';
+    const hStatus = halalMap[p.symbol]?.status;
+    const halalBadge = ZOYA_ENABLED
+      ? (hStatus
+          ? `<span class="halal-badge ${hStatus}">${hStatus === 'COMPLIANT' ? '☪ Sharia Compliant' : hStatus === 'QUESTIONABLE' ? '⚠' : '✗'}</span>`
+          : (halalLoaded ? '<span style="color:var(--muted);font-size:.7rem">Unrated</span>' : '<span style="color:var(--muted);font-size:.7rem">…</span>'))
+      : '';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="symbol">${p.symbol}</td>
+      <td><span class="conf-pip">${pips}</span> <small style="color:var(--muted)">${p.confluence}/10</small></td>
+      <td>${fmt(p.entry)}</td>
+      <td style="color:var(--red)">${fmt(p.stop)}</td>
+      <td style="color:var(--yellow)">${fmt(p.target1)}</td>
+      <td style="color:var(--green)">${fmt(p.target2)}</td>
+      <td>${p.risk_pct}%</td>
+      <td>${p.rsi} <span class="rsi-bar"><span style="width:${Math.min(p.rsi,100)}%;background:${rsiColor}"></span></span></td>
+      <td>${p.adx}</td>
+      ${ZOYA_ENABLED ? `<td>${halalBadge}</td>` : ''}
+      ${hasQty ? `<td><strong>${p.qty??'-'}</strong></td>` : ''}
+      <td><button class="pt-btn" id="pt-${i}" onclick="addPaperTrade(event,${i})">+ Paper Trade</button></td>`;
+    tr.onclick = (e) => { if (!e.target.classList.contains('pt-btn')) showDetail(i, tr, visible); };
+    tbody.appendChild(tr);
+  });
+}
+
+// ── Detail panel ────────────────────────────────────────────────────────────
+function showDetail(i, tr, visible) {
+  if (selectedIdx === i) {
+    document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('selected'));
+    document.getElementById('detail').style.display = 'none';
+    selectedIdx = null; return;
+  }
+  document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('selected'));
+  tr.classList.add('selected');
+  selectedIdx = i;
+
+  const p = visible[i];
+  const rr = ((p.target2 - p.entry)/(p.entry - p.stop)).toFixed(1);
+  const hStatus = halalMap[p.symbol];
+
+  let halalTag = '';
+  if (ZOYA_ENABLED && hStatus) {
+    const cls = hStatus.status === 'COMPLIANT' ? 'var(--green)' : hStatus.status === 'QUESTIONABLE' ? 'var(--yellow)' : 'var(--red)';
+    const label = hStatus.status === 'COMPLIANT' ? '☪ Sharia Compliant' : hStatus.status === 'QUESTIONABLE' ? '⚠ Questionable' : '✗ Non-Compliant';
+    halalTag = `<span class="tag" style="color:${cls};border-color:${cls};background:transparent">${label}</span>`;
+    if (hStatus.purification_ratio > 0) {
+      halalTag += `<span class="tag" style="color:var(--muted)">Purif: ${(hStatus.purification_ratio*100).toFixed(2)}%</span>`;
+    }
+  }
+
+  document.getElementById('detailTitle').innerHTML =
+    `${p.symbol} <span class="tag">${p.confluence} strategies fired</span> ${halalTag}`;
+
+  document.getElementById('detailGrid').innerHTML = `
+    <div class="detail-card"><div class="lbl">Entry</div><div class="val">₹${fmt(p.entry)}</div></div>
+    <div class="detail-card"><div class="lbl">Stop Loss</div><div class="val" style="color:var(--red)">₹${fmt(p.stop)}</div></div>
+    <div class="detail-card"><div class="lbl">Target 1</div><div class="val" style="color:var(--yellow)">₹${fmt(p.target1)}</div></div>
+    <div class="detail-card"><div class="lbl">Target 2</div><div class="val" style="color:var(--green)">₹${fmt(p.target2)}</div></div>
+    <div class="detail-card"><div class="lbl">Risk</div><div class="val">${p.risk_pct}%</div></div>
+    <div class="detail-card"><div class="lbl">R:R Ratio</div><div class="val" style="color:var(--accent)">1:${rr}</div></div>
+    <div class="detail-card"><div class="lbl">RSI</div><div class="val">${p.rsi}</div></div>
+    <div class="detail-card"><div class="lbl">ADX</div><div class="val">${p.adx}</div></div>
+    ${p.qty!=null?`<div class="detail-card"><div class="lbl">Qty</div><div class="val">${p.qty}</div></div>`:''}`;
+
+  document.getElementById('detailStrategies').innerHTML = p.strategies.map((s,k)=>`
+    <div class="strategy-item">
+      <div class="strategy-name">${s}</div>
+      <div class="strategy-reason">${p.reasons[k]}</div>
+    </div>`).join('');
+
+  document.getElementById('detail').style.display = 'block';
+  document.getElementById('detail').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// Paper trade modal state
+let _ptIdx = null;
+
+function addPaperTrade(e, idx) {
+  e.stopPropagation();
+  const btn = document.getElementById('pt-' + idx);
+  if (btn.classList.contains('added')) return;
+
+  const visible = currentView === 'halal'
+    ? plans.filter(p => halalMap[p.symbol]?.status === 'COMPLIANT')
+    : plans;
+  const p = visible[idx];
+  _ptIdx = idx;
+
+  // Pre-fill qty from plan (if capital was set) or blank
+  document.getElementById('ptSymbol').textContent = p.symbol;
+  document.getElementById('ptEntry').textContent = '₹' + fmt(p.entry);
+  document.getElementById('ptStop').textContent = '₹' + fmt(p.stop);
+  document.getElementById('ptRisk').textContent = p.risk_pct + '%';
+  document.getElementById('ptQty').value = p.qty != null ? p.qty : '';
+  document.getElementById('ptCapital').value = document.getElementById('capital').value || '';
+  document.getElementById('ptModal').classList.add('open');
+  document.getElementById('ptQty').focus();
+}
+
+function closePtModal() {
+  document.getElementById('ptModal').classList.remove('open');
+  _ptIdx = null;
+}
+
+async function confirmPaperTrade() {
+  if (_ptIdx === null) return;
+  const visible = currentView === 'halal'
+    ? plans.filter(p => halalMap[p.symbol]?.status === 'COMPLIANT')
+    : plans;
+  const p = visible[_ptIdx];
+  const btn = document.getElementById('pt-' + _ptIdx);
+
+  const qtyVal = document.getElementById('ptQty').value.trim();
+  const capVal = document.getElementById('ptCapital').value.trim();
+  const qty = qtyVal ? parseInt(qtyVal) : null;
+  const capital = capVal ? parseFloat(capVal) : null;
+  const hStatus = halalMap[p.symbol]?.status || null;
+
+  // Override qty in plan before sending
+  const planToSend = { ...p, qty: qty ?? p.qty };
+
+  btn.disabled = true;
+  btn.textContent = '…';
+  closePtModal();
+
+  try {
+    const res = await fetch('/api/trades', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: planToSend, capital, halal_status: hStatus }),
+    });
+    if (!res.ok) throw new Error('Failed');
+    btn.textContent = '✓ Added';
+    btn.classList.add('added');
+  } catch {
+    btn.textContent = '+ Paper Trade';
+    btn.disabled = false;
+  }
+}
+
+function fmt(n) { return Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function avg(arr,k) { return arr.reduce((s,p)=>s+p[k],0)/arr.length; }
+</script>
+{% endblock %}

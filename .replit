@@ -1,0 +1,13 @@
+run = "gunicorn --bind 0.0.0.0:$PORT --workers 1 --timeout 120 app:app"
+entrypoint = "app.py"
+modules = ["python-3.11"]
+
+[nix]
+channel = "stable-24_05"
+
+[deployment]
+run = ["sh", "-c", "gunicorn --bind 0.0.0.0:$PORT --workers 1 --timeout 120 app:app"]
+deploymentTarget = "cloudrun"
+
+[env]
+FLASK_DEBUG = "false"

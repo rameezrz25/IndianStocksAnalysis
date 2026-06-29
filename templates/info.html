@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}How to Test{% endblock %}
+
+{% block head %}
+<style>
+  .page-header { margin-bottom: 28px; }
+  .page-header h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
+  .page-header p { color: var(--muted); font-size: .875rem; line-height: 1.6; max-width: 680px; }
+
+  /* setup steps */
+  .steps { display: flex; flex-direction: column; gap: 12px; margin-bottom: 36px; }
+  .step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+  }
+  .step-num {
+    background: var(--accent);
+    color: #fff;
+    font-size: .8rem;
+    font-weight: 700;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .step-body h4 { font-size: .9rem; font-weight: 700; margin-bottom: 5px; }
+  .step-body p { font-size: .82rem; color: var(--muted); line-height: 1.7; }
+
+  /* skill test cards */
+  .section-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; color: var(--text); }
+  .test-grid { display: flex; flex-direction: column; gap: 14px; margin-bottom: 36px; }
+
+  .test-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .test-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    cursor: pointer;
+    user-select: none;
+    gap: 12px;
+  }
+  .test-header:hover { background: var(--surface2); }
+  .test-header-left { display: flex; align-items: center; gap: 12px; }
+  .test-icon { font-size: 1.3rem; }
+  .test-name { font-size: .9rem; font-weight: 700; }
+  .test-slug {
+    font-size: .7rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    background: rgba(79,142,247,.1);
+    border: 1px solid rgba(79,142,247,.2);
+    border-radius: 4px;
+    padding: 1px 7px;
+  }
+  .test-chevron { color: var(--muted); font-size: .85rem; transition: transform .2s; }
+  .test-card.open .test-chevron { transform: rotate(180deg); }
+
+  .test-body { display: none; padding: 0 20px 20px; border-top: 1px solid var(--border); }
+  .test-card.open .test-body { display: block; }
+
+  .test-desc { font-size: .82rem; color: var(--muted); line-height: 1.7; margin: 14px 0 16px; }
+
+  .prompt-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+  .prompt-label {
+    font-size: .65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: var(--muted);
+    padding: 8px 14px 4px;
+  }
+  .prompt-text {
+    font-size: .82rem;
+    line-height: 1.6;
+    padding: 0 14px 12px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .copy-btn {
+    float: right;
+    margin: 6px 10px 0 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 5px;
+    padding: 3px 10px;
+    font-size: .7rem;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+  .prereq {
+    background: rgba(245,158,11,.06);
+    border: 1px solid rgba(245,158,11,.2);
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-size: .78rem;
+    color: var(--yellow);
+    margin-bottom: 12px;
+  }
+  .prereq strong { font-weight: 700; }
+
+  /* scanner quick ref */
+  .scanner-ref {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    margin-bottom: 36px;
+  }
+  .scanner-ref h3 { font-size: 1rem; font-weight: 700; margin-bottom: 14px; }
+  .ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .ref-item { background: var(--surface2); border-radius: 8px; padding: 12px 14px; }
+  .ref-item .lbl { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px; }
+  .ref-item .val { font-size: .82rem; color: var(--text); line-height: 1.5; }
+</style>
+{% endblock %}
+
+{% block body %}
+<main>
+  <div class="page-header">
+    <h2>How to Test</h2>
+    <p>A step-by-step guide to setting up SwingBot and testing every skill. The web scanner runs in your browser — the Claude Code skills run inside the Claude Code CLI or desktop app.</p>
+  </div>
+
+  <!-- Setup steps -->
+  <div class="section-title">1 — Setup</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>Install dependencies</h4>
+        <p>From the project root, run:<br><code>pip install -r requirements.txt</code></p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>Configure environment (optional)</h4>
+        <p>Copy <code>.env.example</code> to <code>.env</code> and paste your Upstox API key &amp; secret if you have them.
+        The scanner works without credentials — it uses Upstox's public historical endpoint.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>Start the web dashboard</h4>
+        <p>Run <code>python app.py</code> then open <a href="http://localhost:5050" style="color:var(--accent)">http://localhost:5050</a> in your browser.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h4>Open Claude Code for skills</h4>
+        <p>Skills are slash-commands inside Claude Code (CLI: <code>claude</code>, or the desktop app).
+        Open Claude Code in this project folder so it picks up <code>.claude/skills/</code> automatically.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scanner quick ref -->
+  <div class="section-title">2 — Test the Web Scanner</div>
+  <div class="scanner-ref">
+    <h3>Quick-test checklist</h3>
+    <div class="ref-grid">
+      <div class="ref-item">
+        <div class="lbl">Basic scan</div>
+        <div class="val">Click <strong>Run Scan</strong> with defaults — expect 0–5 signals from 50 stocks.</div>
+      </div>
+      <div class="ref-item">
+        <div class="lbl">Position sizing</div>
+        <div class="val">Enter <strong>₹100,000</strong> in Capital, re-scan — a <em>Qty</em> column appears.</div>
+      </div>
+      <div class="ref-item">
+        <div class="lbl">Confluence filter</div>
+        <div class="val">Set Min Confluence to <strong>3</strong> — only high-conviction setups remain.</div>
+      </div>
+      <div class="ref-item">
+        <div class="lbl">Symbol override</div>
+        <div class="val">Type <strong>RELIANCE,TCS,INFY</strong> in Symbols — scans only those 3 stocks.</div>
+      </div>
+      <div class="ref-item">
+        <div class="lbl">Detail panel</div>
+        <div class="val">Click any row in results — expands entry/stop/targets, R:R ratio, and all strategies that fired.</div>
+      </div>
+      <div class="ref-item">
+        <div class="lbl">CLI equivalent</div>
+        <div class="val"><code>python main.py --capital 100000 --min-confluence 3</code></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Skill test prompts -->
+  <div class="section-title">3 — Test Each Skill in Claude Code</div>
+  <div class="test-grid">
+    {% for skill in skills %}
+    <div class="test-card" id="card-{{ loop.index }}">
+      <div class="test-header" onclick="toggle({{ loop.index }})">
+        <div class="test-header-left">
+          <span class="test-icon">{{ skill.icon }}</span>
+          <span class="test-name">{{ skill.name }}</span>
+          <span class="test-slug">/{{ skill.slug }}</span>
+        </div>
+        <span class="test-chevron">▼</span>
+      </div>
+      <div class="test-body">
+        <div class="test-desc">{{ skill.desc }}</div>
+        {% if skill.prereq %}
+        <div class="prereq"><strong>Prerequisites:</strong> {{ skill.prereq }}</div>
+        {% endif %}
+        {% for prompt in skill.prompts %}
+        <div class="prompt-block">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="prompt-label">Test prompt {{ loop.index }}</div>
+            <button class="copy-btn" onclick="copyPrompt(this)">Copy</button>
+          </div>
+          <div class="prompt-text">{{ prompt }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</main>
+
+<script>
+function toggle(n) {
+  const card = document.getElementById('card-' + n);
+  card.classList.toggle('open');
+}
+
+function copyPrompt(btn) {
+  const text = btn.closest('.prompt-block').querySelector('.prompt-text').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1800);
+  });
+}
+</script>
+{% endblock %}

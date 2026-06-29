@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Skills{% endblock %}
+
+{% block head %}
+<style>
+  .page-header { margin-bottom: 28px; }
+  .page-header h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
+  .page-header p { color: var(--muted); font-size: .875rem; line-height: 1.6; }
+
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .skill-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color .15s, box-shadow .15s;
+    cursor: default;
+  }
+  .skill-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(79,142,247,.15);
+  }
+
+  .skill-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .skill-icon { font-size: 1.6rem; flex-shrink: 0; }
+  .skill-name { font-size: .95rem; font-weight: 700; color: var(--text); }
+  .skill-slug {
+    font-size: .7rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    background: rgba(79,142,247,.1);
+    border: 1px solid rgba(79,142,247,.2);
+    border-radius: 4px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+  .skill-desc { font-size: .8rem; color: var(--muted); line-height: 1.6; }
+
+  .skill-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .skill-tag {
+    font-size: .65rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 2px 9px;
+    color: var(--muted);
+  }
+
+  .skill-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .skill-cmd {
+    font-size: .75rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--muted);
+  }
+  .skill-cmd span { color: var(--green); }
+
+  .how-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    font-size: .85rem;
+    line-height: 1.8;
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+  .how-box h3 { font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+  .how-box strong { color: var(--text); }
+  .how-box code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: .8em;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<main>
+  <div class="page-header">
+    <h2>Available Skills</h2>
+    <p>10 specialised Claude Code skills for Indian market analysis. Each skill is a slash-command you can run directly in Claude Code terminal — or trigger from the Info page's quick-test prompts.</p>
+  </div>
+
+  <div class="how-box">
+    <h3>How skills work</h3>
+    Skills live in <code>.claude/skills/</code> and are invoked as slash-commands inside Claude Code (the CLI or desktop app).
+    Each skill bundles a <strong>system prompt</strong>, <strong>reference docs</strong>, and optionally <strong>scripts</strong> — giving Claude deep, domain-specific expertise for that task.
+    They do <strong>not</strong> run as API endpoints, so this dashboard shows their descriptions and usage guide rather than executing them directly.
+    Head to the <a href="/info" style="color:var(--accent)">How to Test</a> page for ready-made prompts you can copy into Claude Code.
+  </div>
+
+  <div class="skills-grid">
+    {% for skill in skills %}
+    <div class="skill-card">
+      <div class="skill-top">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <span class="skill-icon">{{ skill.icon }}</span>
+            <span class="skill-name">{{ skill.name }}</span>
+          </div>
+          <span class="skill-slug">/{{ skill.slug }}</span>
+        </div>
+      </div>
+      <div class="skill-desc">{{ skill.desc }}</div>
+      <div class="skill-tags">
+        {% for t in skill.tags %}<span class="skill-tag">{{ t }}</span>{% endfor %}
+      </div>
+      <div class="skill-footer">
+        <span class="skill-cmd">Claude Code: <span>/{{ skill.slug }}</span></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

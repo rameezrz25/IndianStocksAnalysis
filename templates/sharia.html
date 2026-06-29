@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block title %}Sharia Compliant Stocks{% endblock %}
+
+{% block head %}
+<style>
+  .page-header { margin-bottom: 24px; }
+  .page-header h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
+  .page-header p { color: var(--muted); font-size: .875rem; line-height: 1.6; max-width: 680px; }
+
+  #status { font-size: .82rem; color: var(--muted); margin-bottom: 18px; min-height: 22px; }
+  #status.error { color: var(--red); }
+  #status.ok { color: var(--green); }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
+  .summary-card .lbl { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px; }
+  .summary-card .val { font-size: 1.4rem; font-weight: 700; }
+  .val.green { color: var(--green); }
+  .val.yellow { color: var(--yellow); }
+  .val.red { color: var(--red); }
+  .val.muted { color: var(--muted); }
+  .val.accent { color: var(--accent); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
+  .search-box {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 8px 14px; font-size: .875rem; outline: none; width: 240px;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .filter-tabs { display: flex; gap: 4px; }
+  .ftab {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; padding: 7px 14px; font-size: .78rem; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  .ftab:hover { border-color: var(--accent); color: var(--text); }
+  .ftab.active { background: rgba(79,142,247,.15); border-color: var(--accent); color: var(--accent); }
+  .ftab.green.active { background: rgba(34,197,94,.12); border-color: var(--green); color: var(--green); }
+  .ftab.yellow.active { background: rgba(245,158,11,.1); border-color: var(--yellow); color: var(--yellow); }
+  .ftab.red.active { background: rgba(239,68,68,.1); border-color: var(--red); color: var(--red); }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  thead th { text-align: left; padding: 12px 16px; font-size: .7rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none; }
+  thead th:hover { color: var(--text); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  td { padding: 10px 16px; vertical-align: middle; }
+  td.name-cell { max-width: 260px; }
+  td.name-cell .sym { font-weight: 700; font-size: .9rem; }
+  td.name-cell .full-name { font-size: .72rem; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+
+  .status-badge {
+    display: inline-block; font-size: .68rem; font-weight: 700; padding: 3px 10px;
+    border-radius: 99px; letter-spacing: .4px; text-transform: uppercase;
+  }
+  .status-COMPLIANT     { background: rgba(34,197,94,.12); color: var(--green);  border: 1px solid rgba(34,197,94,.3); }
+  .status-NON_COMPLIANT { background: rgba(239,68,68,.1);  color: var(--red);    border: 1px solid rgba(239,68,68,.3); }
+  .status-QUESTIONABLE  { background: rgba(245,158,11,.1); color: var(--yellow); border: 1px solid rgba(245,158,11,.3); }
+  .status-UNRATED       { background: var(--surface2);     color: var(--muted);  border: 1px solid var(--border); }
+
+  .purif-bar { height: 4px; border-radius: 2px; background: var(--border); width: 70px; display: inline-block; vertical-align: middle; overflow: hidden; margin-left: 6px; }
+  .purif-bar span { display: block; height: 100%; border-radius: 2px; }
+
+  .empty { text-align: center; padding: 60px 20px; color: var(--muted); font-size: .9rem; }
+
+  .no-key-banner {
+    background: rgba(245,158,11,.07); border: 1px solid rgba(245,158,11,.25);
+    border-radius: var(--radius); padding: 22px 26px; margin-bottom: 24px;
+  }
+  .no-key-banner h3 { font-size: .95rem; font-weight: 700; color: var(--yellow); margin-bottom: 8px; }
+  .no-key-banner p { font-size: .82rem; color: var(--muted); line-height: 1.7; }
+
+  .attribution { font-size: .72rem; color: var(--muted); margin-top: 16px; text-align: right; }
+  .attribution a { color: var(--accent); text-decoration: none; }
+
+  .pagination { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+  .page-btn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; padding: 6px 14px; font-size: .8rem; cursor: pointer; transition: all .15s;
+  }
+  .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+  .page-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .page-info { font-size: .8rem; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block body %}
+<main>
+  <div class="page-header">
+    <h2>☪ Sharia Compliant Stocks — India (NSE/BSE)</h2>
+    <p>Sharia compliance screening powered by <a href="https://zoya.finance/api" target="_blank" style="color:var(--accent)">Zoya Finance</a>. All ratings use the AAOIFI methodology.</p>
+  </div>
+
+  {% if not zoya_enabled %}
+  <div class="no-key-banner">
+    <h3>⚠ Zoya API Key Not Configured</h3>
+    <p>
+      Add your sandbox key to <code>.env</code>:<br>
+      <code>ZOYA_API_KEY=sandbox-your-key-here</code><br><br>
+      Get a free key at <a href="https://developer.zoya.finance" target="_blank" style="color:var(--accent)">developer.zoya.finance</a>.
+      Restart <code>python app.py</code> after adding the key.
+    </p>
+  </div>
+  {% else %}
+
+  {% if zoya_sandbox %}
+  <div class="no-key-banner" style="background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.25);">
+    <h3 style="color:var(--red)">⚠ Sandbox Mode — Data is Randomised, Not Real</h3>
+    <p>
+      You are using a <strong>sandbox API key</strong>. Zoya's sandbox environment returns
+      <strong>randomly generated compliance statuses</strong> — the Sharia compliance labels
+      shown below do <em>not</em> reflect actual Sharia rulings for any stock.<br><br>
+      To get real AAOIFI-based ratings, upgrade to a
+      <a href="https://developer.zoya.finance" target="_blank" style="color:var(--accent)">Zoya live subscription</a>
+      and replace your key in <code>.env</code> with a <code>live-xxxx</code> key.
+    </p>
+  </div>
+  {% endif %}
+
+  <div id="status"><span class="spinner"></span> Loading Sharia compliance data from Zoya…</div>
+
+  <div class="summary" id="summary" style="display:none">
+    <div class="summary-card"><div class="lbl">☪ Sharia Compliant</div><div class="val green" id="c-ok">—</div></div>
+    <div class="summary-card"><div class="lbl">Questionable</div><div class="val yellow" id="c-q">—</div></div>
+    <div class="summary-card"><div class="lbl">Non-Compliant</div><div class="val red" id="c-no">—</div></div>
+    <div class="summary-card"><div class="lbl">Unrated</div><div class="val muted" id="c-ur">—</div></div>
+    <div class="summary-card"><div class="lbl">Total</div><div class="val accent" id="c-total">—</div></div>
+  </div>
+
+  <div class="controls" id="controls" style="display:none">
+    <input class="search-box" id="search" type="text" placeholder="Search symbol or name…" oninput="applyFilters()"/>
+    <div class="filter-tabs">
+      <button class="ftab active" data-status="ALL"           onclick="setFilter('ALL',this)">All</button>
+      <button class="ftab green"  data-status="COMPLIANT"     onclick="setFilter('COMPLIANT',this)">☪ Sharia Compliant</button>
+      <button class="ftab yellow" data-status="QUESTIONABLE"  onclick="setFilter('QUESTIONABLE',this)">⚠ Questionable</button>
+      <button class="ftab red"    data-status="NON_COMPLIANT" onclick="setFilter('NON_COMPLIANT',this)">✗ Non-Compliant</button>
+      <button class="ftab"        data-status="UNRATED"       onclick="setFilter('UNRATED',this)">Unrated</button>
+    </div>
+  </div>
+
+  <div class="table-wrap" id="tableWrap" style="display:none">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortBy('symbol')">Symbol <span id="s-symbol"></span></th>
+          <th onclick="sortBy('name')">Company <span id="s-name"></span></th>
+          <th onclick="sortBy('exchange')">Exchange <span id="s-exchange"></span></th>
+          <th onclick="sortBy('status')">Sharia Status <span id="s-status"></span></th>
+          <th onclick="sortBy('purificationRatio')">Purification % <span id="s-purificationRatio"></span></th>
+          <th onclick="sortBy('reportDate')">Report Date <span id="s-reportDate"></span></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="pagination" id="pagination"></div>
+    <div class="attribution">Data provided by <a href="https://zoya.finance/api" target="_blank">Zoya</a></div>
+  </div>
+
+  {% endif %}
+</main>
+
+<script>
+const PAGE_SIZE = 50;
+let allStocks = [], filtered = [];
+let currentFilter = 'ALL';
+let currentSort = { key: 'status', dir: 1 };
+let currentPage = 0;
+
+async function load() {
+  try {
+    const res = await fetch('/api/sharia-stocks');
+    if (!res.ok) throw new Error(`Server error ${res.status}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    allStocks = data;
+    renderSummary();
+    document.getElementById('summary').style.display = 'grid';
+    document.getElementById('controls').style.display = 'flex';
+    document.getElementById('tableWrap').style.display = 'block';
+    document.getElementById('status').style.display = 'none';
+    applyFilters();
+  } catch(e) {
+    const s = document.getElementById('status');
+    s.className = 'error';
+    s.textContent = '✗ Failed to load: ' + e.message;
+  }
+}
+
+function renderSummary() {
+  const counts = { COMPLIANT: 0, QUESTIONABLE: 0, NON_COMPLIANT: 0, UNRATED: 0 };
+  allStocks.forEach(s => { counts[s.status] = (counts[s.status] || 0) + 1; });
+  document.getElementById('c-ok').textContent  = counts.COMPLIANT;
+  document.getElementById('c-q').textContent   = counts.QUESTIONABLE;
+  document.getElementById('c-no').textContent  = counts.NON_COMPLIANT;
+  document.getElementById('c-ur').textContent  = counts.UNRATED;
+  document.getElementById('c-total').textContent = allStocks.length;
+}
+
+function setFilter(status, btn) {
+  currentFilter = status;
+  document.querySelectorAll('.ftab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentPage = 0;
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  filtered = allStocks.filter(s => {
+    if (currentFilter !== 'ALL' && s.status !== currentFilter) return false;
+    if (q && !s.symbol.toLowerCase().includes(q) && !(s.name||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  sortFiltered();
+  renderTable();
+}
+
+function sortBy(key) {
+  if (currentSort.key === key) currentSort.dir *= -1;
+  else currentSort = { key, dir: 1 };
+  document.querySelectorAll('thead th span').forEach(s => s.textContent = '');
+  document.getElementById('s-' + key).textContent = currentSort.dir === 1 ? ' ▲' : ' ▼';
+  sortFiltered();
+  renderTable();
+}
+
+function sortFiltered() {
+  const { key, dir } = currentSort;
+  filtered.sort((a, b) => {
+    const av = a[key] ?? '', bv = b[key] ?? '';
+    if (av < bv) return -dir;
+    if (av > bv) return dir;
+    return 0;
+  });
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  const page = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+
+  if (!page.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty">No stocks match the current filter.</div></td></tr>';
+  } else {
+    page.forEach(s => {
+      const purif = s.purificationRatio != null ? s.purificationRatio : null;
+      const purifDisplay = purif != null
+        ? `${(purif * 100).toFixed(2)}% <span class="purif-bar"><span style="width:${Math.min(purif*100,100)}%;background:${purif > 0.05 ? 'var(--yellow)' : 'var(--green)'}"></span></span>`
+        : '—';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="name-cell"><div class="sym">${s.symbol}</div></td>
+        <td class="name-cell"><div class="full-name">${s.name || '—'}</div></td>
+        <td>${s.exchange || '—'}</td>
+        <td><span class="status-badge status-${s.status}">${fmtStatus(s.status)}</span></td>
+        <td>${purifDisplay}</td>
+        <td>${s.reportDate ? s.reportDate.slice(0,10) : '—'}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+  renderPagination();
+}
+
+function renderPagination() {
+  const total = filtered.length;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  const pg = document.getElementById('pagination');
+  if (pages <= 1) { pg.innerHTML = ''; return; }
+  pg.innerHTML = `
+    <button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===0?'disabled':''}>← Prev</button>
+    <span class="page-info">Page ${currentPage+1} of ${pages} &nbsp;(${total} stocks)</span>
+    <button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage>=pages-1?'disabled':''}>Next →</button>`;
+}
+
+function goPage(n) {
+  currentPage = n;
+  renderTable();
+  document.querySelector('.table-wrap').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function fmtStatus(s) {
+  return { COMPLIANT:'Sharia Compliant', NON_COMPLIANT:'Non-Compliant', QUESTIONABLE:'Questionable', UNRATED:'Unrated' }[s] || s;
+}
+
+{% if zoya_enabled %}
+load();
+{% endif %}
+</script>
+{% endblock %}
