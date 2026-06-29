@@ -1,4 +1,7 @@
-"""Paper-trading log backed by SQLite.
+"""Paper-trading log — SQLite locally, PostgreSQL on Replit/production.
+
+Set DATABASE_URL env var to a PostgreSQL connection string to use Postgres.
+Leave it unset to use local SQLite (paper_trades.db).
 
 Trade lifecycle
 ---------------
@@ -8,18 +11,6 @@ T2_HIT     → price touched Target 2; trade fully closed (winner)
 STOP_HIT   → price closed below stop; trade closed (loser)
 EXPIRED    → MAX_HOLD_DAYS elapsed without hitting stop or T2; manual review needed
 MANUAL_EXIT→ user closed the trade by hand
-
-P&L model (simple split-position)
------------------------------------
-At T1: book 50% of position at target1. Remaining stop → entry (breakeven).
-At T2: book remaining 50% at target2.
-
-Per-trade P&L %  = average of exit % on both halves.
-  - T1 only      : +1.5R on 50% = +0.75R total
-  - T1 + T2      : +1.5R on 50% + 3R on 50% = +2.25R total
-  - STOP (before T1): -1R on 100%
-  - STOP (after T1) : -1R on 50% (the other 50% exited at T1 at +1.5R) = net +0.25R
-  - EXPIRED      : user must supply exit price manually
 """
 import sqlite3
 import json
@@ -30,12 +21,83 @@ from typing import Optional
 import config
 from upstox_client import fetch_daily_candles
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "paper_trades.db")
+DB_PATH     = os.path.join(os.path.dirname(__file__), "paper_trades.db")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+USE_POSTGRES = bool(DATABASE_URL)
+
+
+# ── DB adapter (SQLite ↔ PostgreSQL) ───────────────────────────────────────
+
+class _DB:
+    """Thin context-manager wrapper that works for both SQLite and PostgreSQL."""
+
+    def __init__(self):
+        if USE_POSTGRES:
+            import psycopg2
+            import psycopg2.extras
+            self._con = psycopg2.connect(DATABASE_URL)
+            self._con.autocommit = False
+            self._cur = self._con.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        else:
+            self._con = sqlite3.connect(DB_PATH)
+            self._con.row_factory = sqlite3.Row
+            self._cur = self._con.cursor()
+
+    # Convert SQLite-style ? placeholders to PostgreSQL %s
+    @staticmethod
+    def _fix(sql: str) -> str:
+        if USE_POSTGRES:
+            return sql.replace("?", "%s")
+        return sql
+
+    def execute(self, sql: str, params=()):
+        self._cur.execute(self._fix(sql), params)
+        return self
+
+    def executescript(self, sql: str):
+        if USE_POSTGRES:
+            # executescript doesn't exist in psycopg2; run statements one by one
+            for stmt in sql.split(";"):
+                stmt = stmt.strip()
+                if stmt:
+                    self._cur.execute(stmt)
+        else:
+            self._con.executescript(sql)
+        return self
+
+    def fetchall(self):
+        rows = self._cur.fetchall()
+        return [dict(r) for r in rows]
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        return dict(row) if row else None
+
+    @property
+    def lastrowid(self):
+        if USE_POSTGRES:
+            self._cur.execute("SELECT lastval()")
+            return self._cur.fetchone()["lastval"]
+        return self._cur.lastrowid
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, *_):
+        if exc_type:
+            self._con.rollback()
+        else:
+            self._con.commit()
+        self._con.close()
+
+
+def _conn():
+    return _DB()
 
 
 # ── Schema ─────────────────────────────────────────────────────────────────
 
-_SCHEMA = """
+_SCHEMA_SQLITE = """
 CREATE TABLE IF NOT EXISTS trades (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     symbol          TEXT    NOT NULL,
@@ -48,38 +110,77 @@ CREATE TABLE IF NOT EXISTS trades (
     rsi             REAL,
     adx             REAL,
     confluence      INTEGER,
-    strategies      TEXT,           -- JSON list of strategy names
-    capital         REAL,           -- trading capital (optional)
-    qty             INTEGER,        -- shares (optional)
+    strategies      TEXT,
+    capital         REAL,
+    qty             INTEGER,
     status          TEXT    NOT NULL DEFAULT 'OPEN',
     t1_hit_date     TEXT,
     t2_hit_date     TEXT,
     stop_hit_date   TEXT,
     exit_date       TEXT,
     exit_price      REAL,
-    pnl_r           REAL,           -- P&L in units of risk (R)
-    pnl_pct         REAL,           -- % gain/loss on position
-    pnl_rs          REAL,           -- ₹ gain/loss (null if no qty/capital)
+    pnl_r           REAL,
+    pnl_pct         REAL,
+    pnl_rs          REAL,
     days_held       INTEGER,
     halal_status    TEXT,
+    last_close      REAL,
+    last_close_date TEXT,
     notes           TEXT,
     created_at      TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
+CREATE INDEX IF NOT EXISTS idx_status ON trades(status);
+CREATE INDEX IF NOT EXISTS idx_symbol ON trades(symbol);
+"""
 
+_SCHEMA_POSTGRES = """
+CREATE TABLE IF NOT EXISTS trades (
+    id              SERIAL PRIMARY KEY,
+    symbol          TEXT    NOT NULL,
+    entry_date      TEXT    NOT NULL,
+    entry_price     REAL    NOT NULL,
+    stop_price      REAL    NOT NULL,
+    target1_price   REAL    NOT NULL,
+    target2_price   REAL    NOT NULL,
+    risk_pct        REAL    NOT NULL,
+    rsi             REAL,
+    adx             REAL,
+    confluence      INTEGER,
+    strategies      TEXT,
+    capital         REAL,
+    qty             INTEGER,
+    status          TEXT    NOT NULL DEFAULT 'OPEN',
+    t1_hit_date     TEXT,
+    t2_hit_date     TEXT,
+    stop_hit_date   TEXT,
+    exit_date       TEXT,
+    exit_price      REAL,
+    pnl_r           REAL,
+    pnl_pct         REAL,
+    pnl_rs          REAL,
+    days_held       INTEGER,
+    halal_status    TEXT,
+    last_close      REAL,
+    last_close_date TEXT,
+    notes           TEXT,
+    created_at      TEXT    NOT NULL DEFAULT NOW()::TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_status ON trades(status);
 CREATE INDEX IF NOT EXISTS idx_symbol ON trades(symbol);
 """
 
 
-def _conn():
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
-    return con
-
-
 def init_db():
+    schema = _SCHEMA_POSTGRES if USE_POSTGRES else _SCHEMA_SQLITE
     with _conn() as con:
-        con.executescript(_SCHEMA)
+        con.executescript(schema)
+        # Migrate: add last_close columns if missing (SQLite only — Postgres schema includes them)
+        if not USE_POSTGRES:
+            existing = [r["name"] for r in
+                        con.execute("PRAGMA table_info(trades)").fetchall()]
+            for col, defn in [("last_close", "REAL"), ("last_close_date", "TEXT")]:
+                if col not in existing:
+                    con.execute(f"ALTER TABLE trades ADD COLUMN {col} {defn}")
 
 
 # ── CRUD ───────────────────────────────────────────────────────────────────
