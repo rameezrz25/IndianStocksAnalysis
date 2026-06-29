@@ -541,6 +541,16 @@ def zoya_status():
         return jsonify({"configured": True, "error": str(e)}), 500
 
 
+# Create DB tables on startup (works for both SQLite and PostgreSQL)
+with app.app_context():
+    try:
+        import paper_trades as _pt
+        _pt.init_db()
+        print(f"[DB] Tables ready ({'PostgreSQL' if _pt.USE_POSTGRES else 'SQLite'})")
+    except Exception as e:
+        print(f"[DB] Init warning: {e}")
+
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5050))
     debug = os.environ.get("FLASK_DEBUG", "true").lower() == "true"
